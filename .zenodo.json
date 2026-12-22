@@ -1,0 +1,28 @@
+{
+  "title": "Parallel Convex Minimization on Every Known Convex Body",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "version": "1.0.0",
+  "publication_date": "2026-12-22",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "email": "qianpeng@student.unimelb.edu.au",
+      "orcid": "0009-0009-2486-2485",
+      "affiliations": []
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669",
+      "affiliations": []
+    }
+  ],
+  "description": "<p>Let K be a known compact convex set of affine dimension d. We study randomized parallel minimization of convex functions that are 1-Lipschitz in the norm with unit ball K − K. For target error d<sup>−α</sup> and every fixed α ≥ 1/4, the number of adaptive rounds is d<sup>1/2 + o(1)</sup> uniformly over K, with a sufficiently large fixed polynomial batch width. Only objective queries are counted.</p><p>For α &gt; 1/4 every individual body requires at least a constant times √(d log d) rounds. At α = 1/4 the lower bound is of order √(d/log d) log log d. The bounds hold even when an oracle reveals the objective on small neighborhoods of arbitrary query centers. A proportional-dimensional projection preserves feasible comparison points and enough dual slopes to annihilate every previously revealed column.</p><p>For the upper bound, either feasible function values or relative interior supporting subgradients suffice. A radial extension and quantitative error bounds permit simulation of Euclidean Gaussian measurements. The manuscript gives the Euclidean argument and the symmetric covering estimates used in the proof.</p>",
+  "keywords": [
+    "parallel convex optimization",
+    "adaptive query complexity",
+    "convex bodies",
+    "difference bodies",
+    "local oracles"
+  ]
+}
