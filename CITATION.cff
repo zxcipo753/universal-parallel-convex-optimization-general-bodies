@@ -1,32 +1,15 @@
 cff-version: 1.2.0
-message: "Please cite the manuscript when using the results or verification program."
+message: "If you use this work, please cite it as below."
 title: "Parallel Convex Minimization on Every Known Convex Body"
-authors:
-  - family-names: Peng
-    given-names: Qian
-    email: qianpeng@student.unimelb.edu.au
-    orcid: "https://orcid.org/0009-0009-2486-2485"
-  - family-names: Wu
-    given-names: Peiwei
-    orcid: "https://orcid.org/0009-0008-3096-1669"
-version: "1.0.0"
+version: "2.0.0"
 date-released: "2026-12-22"
+authors:
+  - family-names: "Peng"
+    given-names: "Qian"
+    orcid: "https://orcid.org/0009-0009-2486-2485"
+    email: "qianpeng@student.unimelb.edu.au"
+  - family-names: "Wu"
+    given-names: "Peiwei"
+    orcid: "https://orcid.org/0009-0008-3096-1669"
 repository-code: "https://github.com/zxcipo753/universal-parallel-convex-optimization-general-bodies"
-preferred-citation:
-  type: unpublished
-  title: "Parallel Convex Minimization on Every Known Convex Body"
-  authors:
-    - family-names: Peng
-      given-names: Qian
-      email: qianpeng@student.unimelb.edu.au
-      orcid: "https://orcid.org/0009-0009-2486-2485"
-    - family-names: Wu
-      given-names: Peiwei
-      orcid: "https://orcid.org/0009-0008-3096-1669"
-  year: 2026
-keywords:
-  - parallel convex optimization
-  - adaptive query complexity
-  - convex bodies
-  - difference bodies
-  - local oracles
+license: "CC-BY-4.0"

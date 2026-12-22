@@ -6,9 +6,10 @@ All tests remain active with -O. Exact tests use integers and Fraction. The
 Gaussian chart and numerical quadrature diagnostics use floating point.
 
 The first block is adapted from the Peng-Wu Euclidean companion
-(https://doi.org/10.5281/zenodo.25423143).
-It covers Appendix A and the boundary algorithm. See the second block for
-the new affine, projection, covering and translated-support checks.
+(https://doi.org/10.5281/zenodo.25509493).
+Its fixed-time quadrature and toy trajectories are comparison tests for the
+earlier algorithm. The random-time law and correlated trace update are tested
+separately below. No full-size execution or statistical guarantee is inferred.
 """
 from fractions import Fraction as F
 from random import Random
@@ -16,6 +17,8 @@ from math import isqrt, log, log1p, exp, sqrt
 import itertools, math, random, functools, collections
 from collections import Counter
 
+import sys
+verbose = "--details" in sys.argv
 counts = Counter()
 
 
@@ -140,16 +143,16 @@ def metric_tests(rng, m):
         b = F(1, 1024)
         c = b / 32
         # Check BOTH endpoints of a segment enclosing the analytic W.
-        # X -> X+X^2 is matrix convex and need not be operator monotone.
+        # X -> X+2X^2 is matrix convex and need not be operator monotone.
         T = scale(outer(z), 1 / (1 + a))
         rhs = scale(mul(V, mul(sub(G1, G), V)), b)
         for endpoint in (0, 1):
             X = add(scale(T, endpoint * c), dV, -b)
-            cap = scale(eye(n), F(1, 8))
+            cap = scale(eye(n), F(1, 16))
             require(psd(sub(cap, X)) and psd(add(cap, X)), "endpoint increment norm")
-            slack = sub(sub(rhs, X), mul(X, X))
+            slack = add(sub(rhs, X), mul(X, X), -2)
             require(psd(slack), "square segment endpoint %d" % endpoint)
-        require(psd(add(eye(n), mul(V, mul(G, V)), -b)), "failure mark sign")
+        require(psd(add(eye(n), mul(V, mul(G, V)), -2 * b)), "failure mark sign")
         if j % 10 == 0:
             B = 1 + sqrt(1 + float(a))
             h = B - 2 - log(B / 2)
@@ -214,7 +217,7 @@ def true_column_tests():
         values = []
         for rank in (W, larger):
             X = add(scale(rank, xi), E, -zeta)
-            values.append(add(X, mul(X, X)))
+            values.append(add(X, mul(X, X), 2))
             require(
                 positive(sub(scale(L, 9), rank)) and positive(sub(rhs, values[-1])),
                 "direct rank and square" if rank is W else "larger rank and square",
@@ -231,18 +234,16 @@ def check_constants():
         lam = p**4
         for d0 in (1, 2, 100, 2**20, 10**30):
             d = d0 * d0
-            k = lam.bit_length() - 1
-            nu = 1 + isqrt((lam - 1) // k)
-            H = d0 * p * p * (1 + isqrt(nu - 1))
-            B = 4096 * p * p
+            H = d0 * p * p
+            B = 2**14 * p * p
             C = 1024 * d0 * p * p
             T = 2**70 * lam * H
-            kappa = F(H, 2**42 * lam**2 * nu)
+            kappa = F(H, 2**36 * lam**2)
             beta = 4096
             require(kappa * (1 + F(40 * C * d, H * H)) <= d, "root payment reserve")
             require(kappa * T / (4 * beta) >= 2**14 * d, "cut cap")
             require(
-                2**22 * lam * H < T / 2 and (1 / 4 + 81 / (B * B)) < 0.5,
+                2**22 * lam * H < T / 2 and F(1, 4) + F(81 * 2**16 * lam, B * B) < F(1, 2),
                 "stopping margin",
             )
             require(log(d) + log(lam) * 10 < lam, "scale range")
@@ -277,6 +278,7 @@ def check_constants():
 
 
 def quadrature():
+    """Earlier fixed-time comparison, including the first unmatched moment."""
     # Monomial moments from weighted walks on the Jacobi matrix, in the monic basis.
     for m in list(range(2, 30)) + [65, 128]:
         v = [1] + [0] * (m - 1)
@@ -470,7 +472,7 @@ def quadrature_numeric():
 
 
 def chart_tests(seed, paths):
-    # Rescaled Gaussian charts with the metric, stops, mark and scalar law of Appendix A.4–A.6.
+    # Comparison with the earlier fixed-time rule on rescaled Gaussian charts.
     from math import exp, log, log1p, sqrt, fsum, hypot, erf, erfc, pi, sin, cos
 
     worst = collections.defaultdict(float)
@@ -801,7 +803,7 @@ def chart_tests(seed, paths):
             ]
 
         def score(self, y, extra=0.0):
-            """Integrate (22) on four affine cells, independently of obs().
+            """Integrate (A.22) on four affine cells, independently of obs().
             Given the standardized sum of the two Gaussian noises, the
             conditional second score is (z^2-1)/s^2. Its first two integrals
             at a cell endpoint use -z phi(z) and -(1+z^2) phi(z)."""
@@ -858,7 +860,7 @@ def chart_tests(seed, paths):
             )
 
         def target(self):
-            # Independent bisections for the benchmark and correct bin only.
+            # Independent bisections for the known optimum and correct bin only.
             pl, pu = FLOOR, CEIL
             for _ in range(50):
                 p = (pl + pu) / 2
@@ -1488,7 +1490,7 @@ def chart_tests(seed, paths):
         and counts["single_probe_detected"],
         "mutation control",
     )
-    for key, val in sorted(worst.items()):
+    for key, val in sorted(worst.items()) if verbose else []:
         print("max %-28s %.9g" % (key, val))
 
 
@@ -1557,11 +1559,11 @@ def rotated_tests():
     # Check precision and bias inequalities on a logarithmic scale.
     for h in [17, 20, 1000, 10**6]:
         lam = h**4
-        require(257 * lam < (3800 - 3000 - 1) * lam * log(2), "settlement rounding")
+        require(130 * lam < (3800 - 3000 - 1) * lam * log(2), "settlement rounding")
         require(
-            9 * (F(1, 32768) + 144 * F(1, 32768) ** 2) < F(1, 1024), "rank coefficients"
+            9 * (F(1, 32768) + 288 * F(1, 32768) ** 2) < F(1, 1024), "rank coefficients"
         )
-        require(2 * F(1, 1024) ** 2 < F(1, 8192), "inverse coefficients")
+        require(4 * F(1, 1024) ** 2 < F(1, 8192), "inverse coefficients")
         require(
             160000 - 2 * 48300 - 24000 > 20 and 300000 - 161000 > 1000,
             "sampling margins",
@@ -1736,9 +1738,12 @@ def charts_and_perspectives():
                 triangle[j] = x
                 require(vol() == gain*old, 'simplex exchange')
             require(gain <= 2, 'replacement bound')
-            p = hull(tuple((z-F(1, 3))/8 for z in bary(x)[1:]) for x in y)
+            def chart(x):
+                z = tuple(t-F(1, 3) for t in bary(x)[1:])
+                return tuple((t+sum(z)/2)/12 for t in z)
+            p = hull(chart(x) for x in y)
             facets, dual = normals(p), normals(difference(p))
-            H = 48
+            H = 36
             require(all(dot(v, v) <= 1 for v in p) and all(dot(v, v) <= H**2 for v in facets),
                     'inner and outer balls')
             # A convex max of affine pieces, including a large additive baseline.
@@ -1878,13 +1883,14 @@ def classical_constants():
     # exp(1/24)<2. The packing factor and all scale changes are included.
     require(2*2*(2**64+1) <= 2**70 and 2*2*2 <= 2**70, 'simultaneous covers')
     require(F(5, 2)*4*2 == 20 < 32 and 2**70*20 <= 2**75, 'difference cover')
+    # Reference calculation for the projection without spectral restrictions.
     R = 1 << 160
     p = F(1, R-1)
     require(2*p*p < 1 and 2/(1+1/(4*p*p)) <= (3*p)**2 and 3*p <= F(8, R),
             'plane tail estimate')
     require(2**140*8 < R and R*2**(75*6) == 2**610 and F(1, 48*2**610) > F(1, 2**620),
             'support reserve')
-    # Single application of the symmetric MM* estimate, section 7.1.
+    # Auxiliary comparison only: one application instead of the iteration in Appendix B.
     # The odd expansion of 2*atanh(1/3) gives positive lower bounds on log(2).
     log2_lo = 2*sum(F(1, j*3**j) for j in range(1, 10, 2))
     require(185*log2_lo > 128 and 20*2**185 <= 2**190,
@@ -1913,7 +1919,7 @@ def classical_constants():
     for x, y, s, t in itertools.product([F(1, 13), F(1), F(5), F(21)], repeat=4):
         require(x*y*((s/x+t/y)/2)**2 >= s*t, 'slice change of variables')
     # Directly examine sections of a square and octagon. This tests the
-    # midpoint-volume argument for translated pieces in (B4).
+    # midpoint-volume argument for translated pieces in (B.4).
     C = hull([point(3*i, 2*j) for i, j in itertools.product([-1, 1], repeat=2)])
     U = hull([point(s*x, t*y) for x, y in [(1, 2), (2, 1)]
               for s, t in itertools.product([-1, 1], repeat=2)])
@@ -1952,9 +1958,15 @@ def scalar_tests():
             require(raw <= min(n, 1/t) and raw*(1-r*r) == 1-r**(2*n),
                     'geometric variance')
             wN = s**(n-1)  # Normalized by A.
-            rho = eta*wN*t*t/128
-            require(4*rho < 2*t*wN and (b*wN/2-3*rho)/2 > b*wN/8,
+            rho = eta*r**(n-1)*t*t/128
+            require(rho/r**(n-1)<b/16 and (b*wN/2-b*wN/16)/2 > b*wN/8,
                     'smoothing and strict perturbation')
+            for R in (F(2), 1/t, 1/t**2):
+                rad = eta*r**(n-1)*max(t*t, t/R)/128
+                require((4*rad <= eta*t*t*r**(n-1)/32 or
+                         2*R*rad <= eta*r**(n-1)*t/64) and
+                        4*rad < b*t*r**(n-1)/8, 'projected radius reserve')
+            require((b*wN/2-b*wN/16)/16 > b*wN/64, 'dilation gap')
             for i in range(n):
                 require(4*rho/(eta*r**i) <= t*t/32 and s**i/r**i <= 1,
                         'intrinsic neighborhood reserve')
@@ -1964,14 +1976,20 @@ def scalar_tests():
                         future = q**k*(value+2*t+2*(1-r**k))
                         gap = value-future
                         require(1-r**k <= k*B*t and (q**(-k)-1)*value >= 4*(1+B)*k*t
-                                and gap >= 2*k*t*q**k and s**i*gap >= 2*t*wN,
+                                and gap >= value*(1-q**k)/2 >= b*t/8
+                                and s**i*gap > 4*rho*q**i,
                                 'future score at arbitrary magnitude')
             c = b/256
             H = 2*B+C
-            kappa = min(1/(8*H), (c/16)**2)
+            kappa = min(1/(8*H), (c/128)**2)
             # exp(-1/8)>=7/8, derivative >=3/8 for z>=0.
-            require((7*c/8)**2 > 32*kappa and kappa*H <= F(1, 8)
+            require((7*c/8)**2 > 2*32**2*kappa and kappa*H <= F(1, 8)
                     and F(7, 8)-F(1, 2) > 0, 'logarithmic inversion')
+    for d in (1, 2, 17, 10**20):
+        tau = F(1, 32*d)
+        for dist in (4*tau, 8*tau, F(1), F(10**50)):
+            require(-dist/4 + F(3,4)*(dist-2*tau) >= dist/8 > 0
+                    and 4*tau < F(1,4*d), 'interior minimizer penalty')
     for d, Q in itertools.product([1, 2, 4, 5, 32, 100, 10**6, 10**20],
                                   [1, 4, 10**8, 10**25]):
         require(F(4*(Q+1)*d**3, 10000*(Q+1)*d**4)+F(1, 1024) < F(1, 100)
@@ -1985,9 +2003,9 @@ def scalar_tests():
                     'dyadic subproblem')
             X = 2*d/eps
             require(2*d/delta <= 80*X**4 and 80*2**17 < 2**24 and
-                    2*580000 == 1160000, 'uniform polynomial width')
+                    2*162000 == 324000, 'uniform polynomial width')
     require(4*2**(30+48300) < 2**(300000-30000) and
-            270000+300010+2 < 580000, 'nested error and count')
+            162000+300020+5 < 470000 and 300010-100000-162000>2000, 'nested error and count')
     require(2**10 > 16 and 300010-300000 >= 10, 'ray precision margin')
     for alpha in (F(1, 10), F(1, 4), F(251, 1000), F(1), F(10)):
         for j in range(2, 30):
@@ -2029,7 +2047,7 @@ def capped_l1(z, eta, caps):
 
 
 def exact_transcripts():
-    """Exercise (9)-(13) before common smoothing on all 16 sign choices.
+    """Exercise (9)-(12) and the raw gap before smoothing on all 16 sign choices.
 
     Toy deterministic tests of sufficient events, not samples from the
     high-dimensional lower-bound distribution. Divide all locations and
@@ -2039,7 +2057,7 @@ def exact_transcripts():
     b, t = F(1, 4), F(1, 2**14)
     eta = delta = b/8
     _, _, r, q, s = schedule(b, t)
-    rho = eta*s**(N-1)*t*t/128
+    rho = eta*r**(N-1)*t*t/128
     zero = (F(0),)*m
     for signs in itertools.product([-1, 1], repeat=N):
         hs = [times(tuple(eye(m)[i]), signs[i]) for i in range(N)]
@@ -2083,7 +2101,7 @@ def exact_transcripts():
                     partial = [term(l, x, i) for l in range(i+1)]
                     require(partial == full[:i+1], 'exact retained value and slope')
                     if i+1 < N:
-                        require(all(full[i][0]-full[j][0] >= 2*t*s**(N-1)-4*rho
+                        require(all(full[i][0]-full[j][0] >= b*t*s**i/8-4*rho*q**i > 0
                                     for j in range(i+1, N)), 'nonempty future comparisons')
                     else:
                         counts['terminal cases without a future'] += 1
@@ -2110,7 +2128,7 @@ def simplex_transcripts():
     b, t = F(1, 8), F(1, 2048)
     eta = delta = b/8
     _, _, r, q, s = schedule(b, t)
-    rho = eta*s*t*t/128
+    rho = eta*r*t*t/128
     e = F(1, 6)
 
     def gauge(x):
@@ -2153,9 +2171,9 @@ def simplex_transcripts():
                 z2 = minus(times(y, 1/r), h2)
                 v2 = point(0, 0, -j*e, -j*e)
                 new = s*(certificate(z2, v2, h1, c/r-F(3*i*j, 4))-delta)
-                require(new >= b*s/2-2*rho, 'simplex annihilating score')
+                require(new >= b*s/2-2*rho*q, 'simplex annihilating score')
                 if c == 0:
-                    require(old-new >= 2*t*s-4*rho, 'simplex future suppressed')
+                    require(old-new >= b*t/8-4*rho > 0, 'simplex future suppressed')
 
 
 def six_dimensional_simplex():
@@ -2459,9 +2477,232 @@ def gauge_control():
 
 
 
+def random_time():
+    """Logarithmic midpoint integration for (A.15a), and a correlated scalar test."""
+    chi = 2.0**-19
+    require(3-16+81*F(1, 2**19)*2**14 < 0, 'excess time reserve')
+    require(2**16/34>2600*log(2) and 4096/exp(2)<600, 'density tail constants')
+    # On a log grid dt=t dx. The endpoints here are for numerical integration.
+    step = 1.0/256
+    rows = []
+    for i in range(-9*256, 7*256):
+        t = exp((i+.5)*step)
+        y = 2-t/2
+        mass = step*4*exp(-y*y/(2*t))/(sqrt(2*math.pi)*t**1.5)
+        rows.append((mass,t,y))
+    for k, target in enumerate((1.,2.,8.)):
+        val = math.fsum(p*t**k for p,t,y in rows)
+        require(abs(val-target) < 3e-13, 'time moments', (k,val))
+    require(math.fsum(p*(t-16)**2*exp(162*chi*abs(t-16)) for p,t,y in rows)<2**14,
+            'excess time moment')
+    for T in (4, 16, 128):
+        for delta in (-5., -1., -.25, 0., .25, 1., 5.):
+            c = 2-T/2
+            z = c+delta
+            # Direct bridge integral in x=log(s/(T-s)).
+            def bridge(i):
+                q = exp((i+.5)*step)
+                s = T*q/(1+q)
+                var = s/(1+q)
+                diff = (2-delta*q)/(1+q)
+                return step*4*sqrt(var/(2*math.pi))*exp(-diff**2/(2*var))/s**2
+            got = math.fsum(bridge(i) for i in range(-16*256, 72*256))
+            target = 1+z/T if z>=c else (4-z)*exp(4*delta/T)/T
+            require(abs(got-target)<2e-12, 'completed density', (T,z,got,target))
+    for w in (0.001, -.004, .01):
+        for m in (-1.,0.,.3):
+            for freq in (.1,1.,3.):
+                pred = exp(-.4*freq**2)*(math.cos(freq*m)-w*freq*math.sin(freq*m))
+                got = math.fsum(p*math.cos(freq*(m+w*y))*exp(-.5*freq**2*(.8-w*w*t))
+                                for p,t,y in rows)
+                require(abs(got-pred)<3e-13, 'random time Gaussian derivative')
+        for G in (.125, 1., 5.):
+            # Scalar parent D=1, second displacement u=1, first displacement zero.
+            V = 1/(G+1)
+            K = G*V
+            W = (V/(1+sqrt(1+K)))**2
+            zeta = 2**-10
+            diff = 0.
+            for p,t,y in rows:
+                child = .125+(1+math.sin(w*y))**2
+                Vp = 1/(child+1/3)
+                pend = (1+exp(2*chi*(t-16)*W))/2+zeta*V**2*(child-G)
+                actual = exp(chi*t*W-zeta*(Vp-V))
+                require(actual <= pend+1e-14 and pend>=.49, 'correlated scalar trace')
+                diff += p*math.expm1(2*chi*(t-16)*W)
+            require(diff < 0, 'mean excess trace')
+
+
+def access_tests():
+    for d in (2,3,4,11,53,10000):
+        l = 1+isqrt(d)
+        H = 6*l*(d+1)
+        require(l*l>=d+1 and H<=4*d*d*(d+1) and
+                9*d+F(9*(l*l-1),d)<=36*l*l, 'lifted chart')
+        for xi in (F(1,2),F(1,2**120)):
+            tau=xi/(32*H*H)
+            for r in (F(1),F(H),F(H+1,2)):
+                for b in (max(F(1),r/(1+H*tau)),min(H,(1+4*H*tau)*r+xi/4)):
+                    require(r<=min(H,(1+H*tau)*b)<=r+xi, 'weak membership envelope')
+    for m in (2,4,8,16):
+        # Simultaneous kink selections of two separate midpoint probes.
+        for k in range(m):
+            def right(i):
+                return 1 if i>=k else -1
+            exact = 1-F(2*k+1,m)
+            avg = F(sum(right(i) for i in range(m)),m)
+            require(abs(exact-avg)<=2*F(1,m), 'reference ray')
+            product = F(sum(right(i)*right(j) for i in range(m) for j in range(m)),m*m)
+            require(product==avg*avg, 'independent ray product')
+            for sign in (-1,1):
+                change = sum(abs((sign*right(j) if i==k else right(i))-right(i))
+                             for i in range(m) for j in range(m))
+                require(F(change,m*m)<=F(2,m), 'batch dependent jump')
+
+
+
+def width_and_smoothing():
+    """Finite geometry, deterministic margins and one-dimensional restrictions."""
+    # The radius and dimension budgets in the proof of the projection lemma.
+    require(3 * (200 - 3) > 8 * 70 and 200 + 75 * 5 <= 610,
+            'restricted-plane union bound')
+    require(2 * (2**10)**2 > 16*4, 'excluded singular directions')
+    for d in range(2, 4097):
+        m = d//2
+        k = (m+1)//2
+        bad = (d-1)//16
+        dim = d-2*bad
+        require(d <= 5*k and 8*(dim-m) >= 3*d and m <= 2*(dim-m),
+                'common subspace dimensions')
+    # Noncommuting right singular subspaces. Both projections are exact.
+    for x in itertools.product(range(-2,3),repeat=3):
+        for p in [(1,0,0),(3,4,0)]:
+            square = dot(x,x) - F(99,100)*F(dot(x,p)**2,dot(p,p))
+            require(square >= x[2]**2, 'intersected singular subspaces')
+    for b in [F(1,2**620), F(1,4), F(1,2)]:
+        for t in [b/64,b*b/1000]:
+            eta = b/8
+            _,C,r,q,s = schedule(b,t)
+            require(r*(1+C*t)>=1 and q<=r and t<=1, 'first-scale curvature budget')
+            for W in [F(1),F(10),1/t,2/t]:
+                rad = eta*max(t*t,t/W)/128  # divide the radius by a_N
+                if t/W >= t*t:
+                    require(t/32 + 4*rad*W/eta <= t/8, 'slope supremum budget')
+                else:
+                    require(4*rad/eta <= t*t/32, 'point stability budget')
+                require(b*t/8-4*rad > b*t/64, 'exact exclusion after motion')
+            for i in [0,1,2,5,13]:
+                require(s**i/(r**i)**2 <= 1, 'curvature of individual scores')
+            require((7*b/16 - b/16)/16 > b/64, 'regularized comparison gap')
+    for d in [1,2,10,10**30]:
+        require(F(1,256*d**3)<F(3,64*d**3) and F(1,4)+F(3,4*d**2)<=1,
+                'scaled interior penalty')
+
+    # Invert the stationarity equation for the mass on every score. The
+    # slack coordinate is free. Use synthetic scores, including ties.
+    def solve(scores, costs):
+        n = len(scores)
+        scale = math.log1p(n)
+
+        def mass(z):
+            return [math.expm1(scale*min(2.,max(0.,(x-z)/c)))/n
+                    for x,c in zip(scores,costs)]
+
+        lo,hi = 0., max([0.]+scores)
+        if math.fsum(mass(0.))>1.:
+            for _ in range(90):
+                mid = (lo+hi)/2.
+                if math.fsum(mass(mid)) > 1.:
+                    lo = mid
+                else:
+                    hi = mid
+        else:
+            hi = 0.
+        weights = mass(hi)
+        require(math.fsum(weights)<=1+1e-10 and
+                (not hi or abs(math.fsum(weights)-1)<1e-10),
+                'simplex mass and complementary slackness')
+        for i,p in enumerate(weights):
+            for j,x in enumerate(scores):
+                if x-scores[i] > costs[j]+1e-10:
+                    require(p==0., 'excluded score has zero mass',(p,i,j,hi,scores[i],x,costs[j]))
+        return weights
+
+    rng=Random(9101)
+    for n in [1,2,3,8,17,51]:
+        L=[.93**i for i in range(n)]
+        costs=[.03*.88**i for i in range(n)]
+        for k in range(50):
+            z=[0. if k==0 else .1 if k==1 else rng.uniform(-.1,.1)
+               for _ in range(n)]
+            h=10.**(-rng.randrange(1,8))
+            zz=[a+h*b*rng.uniform(-1.,1.) for a,b in zip(z,L)]
+            p, pp = solve(z,costs),solve(zz,costs)
+            D=math.fsum(l*abs(a-b) for a,b,l in zip(p,pp,L))
+            lhs=math.fsum(c*(a-b)**2/(a+b+1./n) for a,b,c in zip(p,pp,costs))
+            require(lhs <= h*D*math.log1p(n)+1e-12 and
+                    D <= 3*h*math.log1p(n)*max(l*l/c for l,c in zip(L,costs))+1e-10,
+                    'shifted entropy variation')
+    # Deleting an excluded suffix must not change the entropy parameter N.
+    # Check a partially filled simplex with an inactive second score.
+    z = [.01,-1.]
+    p = solve(z,[.03,.03])
+    require(p[1]==0. and abs(p[0]-math.expm1(math.log(3.)/3.)/2)<1e-12
+            and abs(p[0]-solve(z[:1],[.03])[0])>1e-3,
+            'prefix retains the full entropy parameter')
+
+
+def simplex_curvature_budget():
+    """Deterministic costs of clipping and summing the vertex increments."""
+    b = F(1, 2**620)
+    require(F(1,2048)-2*F(1,2**32) >= F(1,4096), 'clipped width margin')
+    require((F(1,4096)-b/16-b/8-b/64)/16 >= F(1,2**17) > b/256,
+            'first score versus centered lift')
+    for k in range(1,161):
+        n=8*k
+        # Compare the signed simplex bound to the inscribed cube in B_k.
+        require(math.comb(n,k)*k**k <= math.factorial(k)*64**k,
+                'projected cross-polytope volume')
+    for n in range(5,11):
+        m=(n-1)//2
+        require(n<=8*(m-m//2+1), 'first surviving section dimension')
+        # The maximum displacement occurs at a vertex of the clipping box.
+        for xi in itertools.product((-8,8),repeat=n):
+            total=0
+            for r,g in enumerate(xi,1):
+                total+=g
+                # Multiply the barycentric displacement by 64 n^2 at A=1/32.
+                require(max(abs(n*(xi[i] if i<r else 0)-total) for i in range(n))
+                        <=16*n, 'feasible clipping path')
+        require(n*F(1,2)*F(1,2*n)**2 == F(1,8*n), 'vertex variance cost')
+
+
+def image_rates():
+    # Coordinate grouping on a simplex and the adjoint on the dual.
+    for n in range(3,7):
+        for k in range(2,n):
+            for v in itertools.product((-1,0,1),repeat=n):
+                if sum(v): continue
+                rv=[sum(v[j::k]) for j in range(k)]
+                require(sum(map(abs,rv))<=sum(map(abs,v)), 'image total variation')
+                u=[2*j-1 for j in range(k)]
+                a=[u[j%k] for j in range(n)]
+                require(dot(a,v)==dot(u,rv) and max(a)-min(a)==max(u)-min(u),
+                        'image slope and oscillation')
+    # Leading powers in k, t_k, k times the error, and the resulting depth.
+    for alpha in [F(1,10), F(1,4), F(1), F(149,100)]:
+        k_power=2*alpha/3
+        require(0<k_power<1 and k_power-alpha==-k_power/2==-alpha/3
+                and (1-F(1,3))/2==F(1,3), 'lower-dimensional smooth rate')
+
+
 def run():
     print('Finite examples and identities. Python standard library only.', flush=True)
     print('Transcript counts are deterministic. They do not estimate a probability.', flush=True)
+    width_and_smoothing()
+    simplex_curvature_budget()
+    image_rates()
+    access_tests()
     charts_and_perspectives()
     planar_quotients()
     classical_constants()
@@ -2479,8 +2720,9 @@ def run():
     for key, val in linear_optimization_radii().items():
         counts['radial bracket ' + key] += val
     gauge_control()
-    for k, v in sorted(counts.items()):
-        print('%7d  %s' % (v, k))
+    if verbose:
+        for k, v in sorted(counts.items()):
+            print('%7d  %s' % (v, k))
     print('Body, geometry and transcript checks passed.', flush=True)
     counts.clear()
     print('Euclidean appendix: exact instances and rescaled numerical diagnostics.', flush=True)
@@ -2489,12 +2731,14 @@ def run():
     true_column_tests()
     check_constants()
     rotated_tests()
+    random_time()
     quadrature()
     quadrature_numeric()
     boundary_tests(rng)
     chart_tests(20261222, 8)
-    for key, val in sorted(counts.items()):
-        print('%7d  %s' % (val, key))
+    if verbose:
+        for key, val in sorted(counts.items()):
+            print('%7d  %s' % (val, key))
     print('PASS. No finite check failed. Infinite and asymptotic arguments are analytic.')
 
 

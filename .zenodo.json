@@ -2,12 +2,11 @@
   "title": "Parallel Convex Minimization on Every Known Convex Body",
   "upload_type": "publication",
   "publication_type": "preprint",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "publication_date": "2026-12-22",
   "creators": [
     {
       "name": "Peng, Qian",
-      "email": "qianpeng@student.unimelb.edu.au",
       "orcid": "0009-0009-2486-2485",
       "affiliations": []
     },
@@ -17,12 +16,23 @@
       "affiliations": []
     }
   ],
-  "description": "<p>Let K be a known compact convex set of affine dimension d. We study randomized parallel minimization of convex functions that are 1-Lipschitz in the norm with unit ball K − K. For target error d<sup>−α</sup> and every fixed α ≥ 1/4, the number of adaptive rounds is d<sup>1/2 + o(1)</sup> uniformly over K, with a sufficiently large fixed polynomial batch width. Only objective queries are counted.</p><p>For α &gt; 1/4 every individual body requires at least a constant times √(d log d) rounds. At α = 1/4 the lower bound is of order √(d/log d) log log d. The bounds hold even when an oracle reveals the objective on small neighborhoods of arbitrary query centers. A proportional-dimensional projection preserves feasible comparison points and enough dual slopes to annihilate every previously revealed column.</p><p>For the upper bound, either feasible function values or relative interior supporting subgradients suffice. A radial extension and quantitative error bounds permit simulation of Euclidean Gaussian measurements. The manuscript gives the Euclidean argument and the symmetric covering estimates used in the proof.</p>",
+  "description": "<p>Can a choice of feasible region improve the dimension exponent for parallel convex minimization? Let K be a known compact convex set of affine dimension d, measuring displacements in the norm with unit ball D = K \u2212 K. On every such body, randomized minimization of a convex 1-Lipschitz objective at accuracy \u03b5 = d<sup>\u2212\u03b1</sup> requires d<sup>1/2 + o(1)</sup> adaptive query rounds for every fixed \u03b1 \u2265 1/4 under sufficiently large polynomial batch width, and we prove an upper bound of O(\u221ad log<sup>5/2</sup>(2d/\u03b5)) rounds using feasible function values alone or relative-interior subgradients alone (achieving expected error at most \u03b5 and success probability at least 0.99 with feasible output on every branch).</p><p><strong>Substantive Advances in v2.0.0:</strong> (1) Sharpened universal upper bound to O(\u221ad log<sup>5/2</sup>(2d/\u03b5)) on every known compact convex body; (2) Strengthened lower-bound hard instances so global minimizers lie in the relative interior with expanded exact neighborhood-oracle radius c\u03b5/\u221a(d log(2d)); (3) New unified dimension-exponent theorem under unit gradient-Lipschitz smoothness covering all fixed \u03b1 \u2265 3/2, exact \u0398(d/A) simplex in-domain curvature analysis, and unified lower-accuracy smooth lower bounds; (4) Complete 51-page manuscript with technical overview, comparison tables, and vector geometry figure.</p><p><strong>Lean 4 Formal Verification (GeneralConvexBodiesParallelLean_4K.tar.gz):</strong> This release adds a verified Lean 4.35.0 formalization checking the radial reduction and conditional local-agreement estimates (15 modules, 349 audited roots including 258 theorems, 37/37 native <code>rfl</code> specification locks, 10/10 mutation negative controls, zero <code>sorry</code>, zero custom axioms, zero <code>native_decide</code>, standard axioms [<code>propext</code>, <code>Classical.choice</code>, <code>Quot.sound</code>]). The package passes all four independent checks: <code>lake --wfail build</code> (0 warnings), <code>leanchecker</code>, <code>leanchecker-paranoid</code>, and Rust <code>nanoda_bin</code> (37,141 declarations, 0 errors).</p>",
   "keywords": [
     "parallel convex optimization",
-    "adaptive query complexity",
     "convex bodies",
-    "difference bodies",
-    "local oracles"
+    "query complexity",
+    "John ellipsoid",
+    "smooth convex optimization",
+    "Lean 4"
+  ],
+  "license": "cc-by-4.0",
+  "access_right": "open",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/zxcipo753/universal-parallel-convex-optimization-general-bodies",
+      "relation": "isSupplementedBy",
+      "scheme": "url",
+      "resource_type": "software"
+    }
   ]
 }
